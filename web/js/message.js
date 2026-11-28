@@ -35,11 +35,11 @@ export function visibleLength(html) {
  */
 export function buildDayMessage({ iso, stops, mapLinks = true }) {
   const date = formatDmy(iso);
-  if (!stops.length) return `Sperrmüll ${date}\n\n❌ Нет улиц с этой датой.`;
+  if (!stops.length) return `Sperrmüll ${date}\n\n❌ Keine Straßen mit diesem Termin.`;
   const lines = [`<b>Sperrmüll in der Stadt Bonn - ${date}</b>\n`];
   for (const s of stops) {
     let line = escapeHtml(s.label);
-    if (!s.whole && s.parts.length) line += ` <i>(${escapeHtml(s.parts.map((p) => p.text).join("; "))})</i>`;
+    if (!s.whole && s.parts.length) line += ` <i>(${escapeHtml(s.parts.map((p) => p.de ?? p.text).join("; "))})</i>`;
     if (mapLinks) line += ` <a href="${escapeHtml(mapUrl(s.name))}">map</a>`;
     lines.push(line);
   }
@@ -52,7 +52,7 @@ export function chunkText(text, limit = CHUNK_LIMIT) {
   const lines = text.split("\n");
   const head = lines[0].startsWith("<b>") ? lines[0] : null;
   const body = head ? lines.slice(1) : lines;
-  const contHead = head ? `${head.replace("</b>", " (продолжение)</b>")}\n` : "";
+  const contHead = head ? `${head.replace("</b>", " (Fortsetzung)</b>")}\n` : "";
   const chunks = [];
   let cur = head ? [head] : [];
   let len = head ? visibleLength(head) : 0;

@@ -3,10 +3,15 @@
 import { putOutToPickup } from "./dates.js";
 
 /** Человекочитаемый диапазон: «чётные 2–4, нечётные 1–17», открытые концы: «от 6». */
-export function describeRanges(seg) {
-  const part = (label, r) => (r ? `${label} ${r[1] == null ? `от ${r[0]}` : r[0] === r[1] ? r[0] : `${r[0]}–${r[1]}`}` : null);
-  const text = [part("чётные", seg.even), part("нечётные", seg.odd)].filter(Boolean).join(", ");
-  return seg.exclude?.length ? `${text}, кроме ${seg.exclude.join(", ")}` : text;
+const WORDS = {
+  ru: { even: "чётные", odd: "нечётные", from: "от", except: "кроме" },
+  de: { even: "gerade", odd: "ungerade", from: "ab", except: "außer" }, // для постов в канале (канал немецкий)
+};
+export function describeRanges(seg, lang = "ru") {
+  const w = WORDS[lang];
+  const part = (label, r) => (r ? `${label} ${r[1] == null ? `${w.from} ${r[0]}` : r[0] === r[1] ? r[0] : `${r[0]}–${r[1]}`}` : null);
+  const text = [part(w.even, seg.even), part(w.odd, seg.odd)].filter(Boolean).join(", ");
+  return seg.exclude?.length ? `${text}, ${w.except} ${seg.exclude.join(", ")}` : text;
 }
 
 const isWholeStreet = (seg) => (!seg.even || (seg.even[0] <= 2 && seg.even[1] == null)) && (!seg.odd || (seg.odd[0] <= 1 && seg.odd[1] == null)) && !seg.exclude?.length;
@@ -34,7 +39,7 @@ export function streetsForPutOut(schedule, putOutIso) {
       district: s.district,
       label,
       whole,
-      parts: whole ? [] : hit.map((seg) => ({ text: describeRanges(seg), note: seg.note ?? "" })),
+      parts: whole ? [] : hit.map((seg) => ({ text: describeRanges(seg), de: describeRanges(seg, "de"), note: seg.note ?? "" })),
     });
   }
   return out.sort((a, b) => a.label.localeCompare(b.label, "de", { sensitivity: "base", numeric: true }));

@@ -1,0 +1,9 @@
+{
+  "name": "bonn-sperrmuell",
+  "private": true,
+  "type": "module",
+  "description": "Telegram Mini App: Sperrmüll Bonn (список улиц)",
+  "scripts": {
+    "test": "node --test \"tests/js/*.test.js\""
+  }
+}

@@ -1,0 +1,53 @@
+name: Update schedule
+
+# Обновляет web/data/schedule.json из открытых данных bonnorange (CSV, см. data/sources.json).
+# Браузер не нужен: файл скачивается и разбирается за несколько секунд.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1" # раз в неделю, по понедельникам: подхватит CSV следующего года, как только он появится
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-schedule
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # полная история нужна для rebase при отправке данных
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Календарь bonnorange
+        run: python -m sperrmuell_bonn.build_schedule
+
+      - name: Коммит данных
+        run: |
+          git config user.name  "sperrmuell-bot"
+          git config user.email "sperrmuell-bot@users.noreply.github.com"
+          git add web/data
+          if git diff --cached --quiet; then
+            echo "Изменений нет"
+          else
+            git commit -m "data: update schedule $(date -u +%F)"
+            # Пока шёл прогон, в main могли появиться другие коммиты: переносим наш коммит поверх них и повторяем.
+            # При конфликте в файлах данных побеждает наша (свежая) версия.
+            for i in 1 2 3 4 5; do
+              if git push origin HEAD:main; then exit 0; fi
+              echo "push отклонён (в main появились новые коммиты), попытка $i из 5: rebase и повтор"
+              git pull --rebase -X theirs origin main
+              sleep $((i * 3))
+            done
+            echo "Не удалось отправить данные после 5 попыток"
+            exit 1
+          fi

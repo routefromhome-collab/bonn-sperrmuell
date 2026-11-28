@@ -1,0 +1,4 @@
+[
+  {"url": "https://opendata.bonn.de/sites/default/files/ABFUHRTERMINE2026OpenData.csv"},
+  {"url": "https://opendata.bonn.de/sites/default/files/ABFUHRTERMINE2027OpenData.csv", "optional": true}
+]

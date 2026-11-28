@@ -1,0 +1,30 @@
+# Cloudflare Worker «Sperrmüll Bonn»: публикация списка улиц в канал из Mini App (только для админов).
+#
+# Деплой (из этой папки):
+#   npx wrangler deploy
+#
+# Секреты (значения НЕ пишутся в файлы и не попадают в репозиторий):
+#   npx wrangler secret put BOT_TOKEN        # токен НОВОГО бота Бонна (от него же открывается Mini App)
+#   npx wrangler secret put CHANNEL_ID       # канал Бонна: @имя_канала или -100…
+#   npx wrangler secret put ADMIN_IDS        # Telegram ID владельцев через запятую: 111,222
+#   npx wrangler secret put ADMIN_CHAT_ID    # чат для «🧪 Тест себе» (обычно ваш ID; сначала нажмите Start у бота)
+#   npx wrangler secret put GH_TOKEN         # (необязательно) для кнопки «Обновить данные» в приложении
+name = "sperrmuell-bonn-admin"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+# каталог с schedule.json на GitHub Pages (замените <user> и имя репозитория)
+DATA_BASE_URL = "https://<user>.github.io/bonn-sperrmuell/data"
+# источник страницы приложения (только схема+хост, без пути и слеша)
+ALLOWED_ORIGIN = "https://<user>.github.io"
+# репозиторий для запуска Update schedule из приложения (нужен секрет GH_TOKEN)
+GITHUB_REPO = "<user>/bonn-sperrmuell"
+# ссылка «map» (Google Maps) у каждой улицы в посте, как в прежнем скрипте; "false" = без ссылок
+POST_MAP_LINKS = "true"
+
+# KV: список админов, добавленных из приложения, и защита от двойной отправки (бесплатно):
+#   npx wrangler kv namespace create STATE   -> впишите выданный id
+# [[kv_namespaces]]
+# binding = "STATE"
+# id = "<id>"

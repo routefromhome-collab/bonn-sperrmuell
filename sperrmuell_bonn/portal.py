@@ -140,11 +140,18 @@ def main() -> int:
     cache = json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else {}
     jobs = [(json.dumps([s["name"], s["district"], candidates(g)], ensure_ascii=False), s, g)
             for s in base["streets"] for g in s["segments"]]
-    print(f"Участков: {len(jobs)}, уже в кэше: {sum(k in cache for k, _, _ in jobs)}")
+    cached_ok = sum(bool(cache.get(k)) for k, _, _ in jobs)
+    cached_miss = sum(k in cache and cache[k] is None for k, _, _ in jobs)
+    print(
+        f"Участков: {len(jobs)}, успешных в кэше: {cached_ok}, "
+        f"неудачных попыток: {cached_miss}"
+    )
 
     start, errors, asked = time.monotonic(), 0, 0
     for key, street, seg in jobs:
-        if key in cache:
+        # Успешные результаты повторно не запрашиваем.
+        # None означает неудачную попытку — её нужно повторить.
+        if key in cache and cache[key] is not None:
             continue
         if time.monotonic() - start > BUDGET:
             print("Лимит времени: запустите workflow ещё раз, он продолжит")

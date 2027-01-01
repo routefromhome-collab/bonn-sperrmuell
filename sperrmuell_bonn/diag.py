@@ -74,36 +74,25 @@ def main():
             print("STOP: requested street absent from portal list", flush=True)
             continue
 
-        # Stage 2: choose the portal's exact option value, preserving NBSP.
+        # Stage 2: the street select has no AJAX data-htmlevent handler.
+        # Submit the selected street and house number together through normal forward.
         form["Strasse"] = exact[0][0]
-        response = post(session, form, "CITYCHANGED")
-        page = response.text
-        form.update(hidden_inputs(page))
-        houses = select_options(page, "Hausnummernwahl")
-        selected_street = [x for x in select_options(page, "Strasse") if x[2]]
-        print("AFTER_STREET", "selected_street", selected_street[:2],
-              "house_options", houses[:20], flush=True)
-
-        # Stage 3: submit the house number and request iCal.
-        usable = [x[0] for x in houses if x[0]]
-        chosen = next((x for x in usable if re.match(rf"^{number}(?:\D|$)", x)), None)
-        if chosen:
-            form["Hausnummernwahl"] = chosen
-        else:
-            form["Hausnummer"] = str(number)
+        form["Hausnummer"] = str(number)
+        form["Hausnummerzusatz"] = ""
         response = post(session, form, "forward")
         page = response.text
         form.update(hidden_inputs(page))
         plain = html.unescape(re.sub(r"(?s)<[^>]+>", " ", page))
-        message = re.sub(r"\s+", " ", plain).strip()
-        print("AFTER_FORWARD", "has_other_location_message",
-              "anderer passender Standort" in message,
-              "house_options", select_options(page, "Hausnummernwahl")[:20],
+        message = re.sub(r"\\s+", " ", plain).strip()
+        houses = select_options(page, "Hausnummernwahl")
+        print("AFTER_FORWARD_DIRECT", "house_options", houses[:20],
+              "other_location_message", "anderer passender Standort" in message,
+              "no_bins_message", "keine Behälter angemeldet" in message,
               "text", message[:350], flush=True)
 
         response = post(session, form, "filedownload_ICAL")
         is_ical = "BEGIN:VCALENDAR" in response.text
-        print("ICAL", "YES" if is_ical else "NO",
+        print("ICAL_DIRECT", "YES" if is_ical else "NO",
               "preview", repr(response.text[:180]), flush=True)
 
 if __name__ == "__main__":

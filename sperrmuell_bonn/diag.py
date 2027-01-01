@@ -58,6 +58,12 @@ def main():
                        if re.search(r"(?i)data-htmlevent|ONPART|latestChangeId|AjaxOnPage|SubmitAction", line)]
             if matches:
                 print("JS_SOURCE_MATCH", source, matches[:12], flush=True)
+            if "AthScript" in source:
+                for token in ("function EventHandler", "EventHandler.prototype.isAjaxOnPart",
+                              "EventHandler.prototype", "data-submitaction"):
+                    pos = js.find(token)
+                    if pos >= 0:
+                        print("JS_SNIPPET", token, js[max(0, pos-500):pos+5000], flush=True)
         except Exception as exc:
             print("JS_SOURCE_ERROR", source, repr(exc), flush=True)
 

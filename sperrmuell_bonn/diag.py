@@ -33,6 +33,7 @@ def post(session, form, action):
     return response
 
 def main():
+    print("DIAG_REVISION", "inspect-external-js-v2", flush=True)
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, default=5)
     args = parser.parse_args()

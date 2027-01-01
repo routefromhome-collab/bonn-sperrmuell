@@ -313,6 +313,12 @@ def main():
                 dates=sperr_dates(ics,st.get("zips",[])) if ics else None
                 print("HIGH_NUMBER_RESULT",st["name"],number,"ical",bool(ics),"dates",dates,
                       "other_location","anderer passender Standort" in msg,"message",msg[:180],flush=True)
+                if number == candidates(sg)[0]:
+                    print("HIGH_NUMBER_HTML_SELECTS",re.findall(r"(?is)<select\b[^>]*>.*?</select>",page)[:12],flush=True)
+                    print("HIGH_NUMBER_HTML_INPUTS",re.findall(r"(?is)<input\b[^>]*>",page)[:50],flush=True)
+                    for token in ("keine Behälter angemeldet","angezeigten Liste","Hausnummer"):
+                        pos=page.casefold().find(token.casefold())
+                        if pos>=0: print("HIGH_NUMBER_HTML_CONTEXT",token,repr(page[max(0,pos-1200):pos+2500]),flush=True)
                 if dates: break
             except Exception as exc:
                 print("HIGH_NUMBER_ERROR",st["name"],number,repr(exc),flush=True)

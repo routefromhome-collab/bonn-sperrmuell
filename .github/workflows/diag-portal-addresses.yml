@@ -1,6 +1,12 @@
 name: Diag Bonn portal addresses
 on:
   workflow_dispatch:
+    inputs:
+      limit:
+        description: "Количество нерешённых участков для проверки (0 = все)"
+        required: false
+        default: "20"
+        type: string
 permissions:
   contents: read
 jobs:
@@ -13,4 +19,5 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - run: python -u -m sperrmuell_bonn.diag
+      - name: Проверить реальные нерешённые участки
+        run: python -u -m sperrmuell_bonn.diag --limit "${{ inputs.limit || '20' }}"

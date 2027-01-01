@@ -33,7 +33,7 @@ def post(session, form, action):
     return response
 
 def main():
-    print("DIAG_REVISION", "inspect-ajax-request-implementation-v2", flush=True)
+    print("DIAG_REVISION", "inspect-ajax-request-implementation-v3", flush=True)
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, default=5)
     args = parser.parse_args()
@@ -65,7 +65,9 @@ def main():
                               "function AthosCenter", "submitGetJson", "SetSubmitIsPending", "preSubmit"):
                     pos = js.find(token)
                     if pos >= 0:
-                        print("JS_SNIPPET", token, js[max(0, pos-500):pos+1800], flush=True)
+                        snippet = js[max(0, pos-500):pos+5000]
+                        for chunk_no in range(0, len(snippet), 650):
+                            print("JS_SNIPPET", token, chunk_no, snippet[chunk_no:chunk_no+650], flush=True)
         except Exception as exc:
             print("JS_SOURCE_ERROR", source, repr(exc), flush=True)
 

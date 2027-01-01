@@ -2,7 +2,7 @@
 from __future__ import annotations
 import argparse, html, json, re
 import requests
-from .portal import URL, YEAR, ICAL_APP, SCHEDULE, CACHE, candidates, hidden_inputs
+from .portal import YEAR, SCHEDULE, CACHE, candidates, fetch_ics, sperr_dates, offered
 
 def norm(value: str) -> str:
     return " ".join(html.unescape(value).replace("\xa0", " ").split()).casefold()
@@ -42,64 +42,26 @@ def main():
     print("UNRESOLVED", len(pending), "PROBES", min(args.limit, len(pending)), flush=True)
 
     for street, segment in pending[:args.limit]:
-        requested = street["name"]
-        number = candidates(segment)[0]
-        print(f"\nADDRESS {requested!r} {number}", flush=True)
-        session = requests.Session()
-        response = session.get(URL, params={"SubmitAction": "wasteDisposalServices",
-                                             "InFrameMode": "TRUE"}, timeout=60)
-        response.raise_for_status()
-        response.encoding = "utf-8"
-        form = hidden_inputs(response.text)
-        form.update(Zeitraum=f"Jahresübersicht {YEAR}")
-
-        # Stage 1: choose only the first letter.
-        form["Ort"] = requested[0].upper()
-        response = post(session, form, "CITYCHANGED")
-        page = response.text
-        form.update(hidden_inputs(page))
-        streets = select_options(page, "Strasse")
-        exact = [(value, label, selected) for value, label, selected in streets
-                 if norm(value) == norm(requested) or norm(label) == norm(requested)]
-        select_tag = re.search(r"""(?is)<select\b[^>]*name=["']Strasse["'][^>]*>""", page)
-        print("AFTER_LETTER", "street_options", len(streets), "exact", exact[:3],
-              "select_tag", select_tag.group(0) if select_tag else None, flush=True)
-        for select_name in ("Ort", "Strasse"):
-            raw_select = re.search(rf"""(?is)<select\b[^>]*name=["']{select_name}["'][^>]*>.*?</select>""", page)
-            print("RAW_SELECT", select_name, raw_select.group(0)[:1800] if raw_select else None, flush=True)
-        print("HIDDEN_AFTER_LETTER", json.dumps(form, ensure_ascii=False), flush=True)
-        forms = re.findall(r"(?is)<form\b[^>]*>", page)
-        print("FORM_TAGS", forms[:5], flush=True)
-        for tag in re.findall(r"""(?is)<select\b[^>]*name=["'](?:Ort|Strasse)["'][^>]*>""", page):
-            print("SELECT_HANDLER", tag, flush=True)
-        js_hits = [line.strip() for line in page.splitlines()
-                   if re.search(r'(?i)Strasse|CITYCHANGED|forward|onchange', line)
-                   and ("function" in line or "onchange" in line or "SubmitAction" in line)]
-        print("JS_HANDLERS", js_hits[:30], flush=True)
-        if not exact:
-            print("STOP: requested street absent from portal list", flush=True)
-            continue
-
-        # Stage 2: the street select has no AJAX data-htmlevent handler.
-        # Submit the selected street and house number together through normal forward.
-        form["Strasse"] = exact[0][0]
-        form["Hausnummer"] = str(number)
-        form["Hausnummerzusatz"] = ""
-        response = post(session, form, "forward")
-        page = response.text
-        form.update(hidden_inputs(page))
-        plain = html.unescape(re.sub(r"(?s)<[^>]+>", " ", page))
-        message = re.sub(r"\\s+", " ", plain).strip()
-        houses = select_options(page, "Hausnummernwahl")
-        print("AFTER_FORWARD_DIRECT", "house_options", houses[:20],
-              "other_location_message", "anderer passender Standort" in message,
-              "no_bins_message", "keine Behälter angemeldet" in message,
-              "text", message[:350], flush=True)
-
-        response = post(session, form, "filedownload_ICAL")
-        is_ical = "BEGIN:VCALENDAR" in response.text
-        print("ICAL_DIRECT", "YES" if is_ical else "NO",
-              "preview", repr(response.text[:180]), flush=True)
+        print(f"\\nADDRESS {street['name']!r} {street.get('district')!r} zips={street.get('zips')}", flush=True)
+        numbers = candidates(segment)
+        print("CANDIDATES", numbers, "SEGMENT", json.dumps(segment, ensure_ascii=False), flush=True)
+        for number in numbers:
+            try:
+                ics, page = fetch_ics(street["name"], number)
+                plain = html.unescape(re.sub(r"(?s)<[^>]+>", " ", page))
+                message = re.sub(r"\\s+", " ", plain).strip()
+                dates = sperr_dates(ics, street.get("zips", [])) if ics else None
+                choices = offered(page, segment)
+                print("CANDIDATE_RESULT", number,
+                      "ical", bool(ics), "dates", dates,
+                      "other_location", "anderer passender Standort" in message,
+                      "no_bins", "keine Behälter angemeldet" in message,
+                      "offered", choices[:10],
+                      "message", message[:220], flush=True)
+                if dates:
+                    break
+            except Exception as exc:
+                print("CANDIDATE_ERROR", number, repr(exc), flush=True)
 
 if __name__ == "__main__":
     main()

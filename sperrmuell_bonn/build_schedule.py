@@ -97,6 +97,9 @@ def main(argv=None) -> int:
     if args.out.exists():
         try:
             old = json.loads(args.out.read_text(encoding="utf-8"))
+            if str(old.get("covered_until") or "") > str(schedule.get("covered_until") or ""):
+                log.info("В %s данные новее (до %s): не перезаписываю", args.out, old["covered_until"])
+                return 0
             if strip_volatile(old) == strip_volatile(schedule):
                 log.info("Данные не изменились: %s не тронут", args.out)
                 return 0

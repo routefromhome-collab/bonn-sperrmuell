@@ -189,7 +189,7 @@ test("длинный день режется на части не длиннее
   const chunks = chunkText(text);
   assert.ok(chunks.length > 1);
   assert.ok(chunks.every((c) => visibleLength(c) <= 4000));
-  assert.ok(chunks.slice(1).every((c) => c.includes("(продолжение)")));
+  assert.ok(chunks.slice(1).every((c) => c.includes("(Fortsetzung)")));
   for (let i = 0; i < 400; i++) assert.ok(chunks.some((c) => c.includes(`Teststraße ${i} `)));
 });
 
@@ -202,7 +202,7 @@ test("формат поста: заголовок, диапазоны, ссыл�
   assert.match(text, /^<b>Sperrmüll in der Stadt Bonn - 29\.11\.2026<\/b>\n\nBachstr <a href="https:\/\/www\.google\.com\/maps\/search\/\?api=1&amp;query=Bachstr[^"]*">map<\/a>/);
   assert.ok(text.includes("Alter Markt <i>(чётные 2–8; нечётные 1–9)</i>"));
   assert.ok(!buildDayMessage({ iso: "2026-11-29", stops, mapLinks: false }).includes("<a "));
-  assert.equal(buildDayMessage({ iso: "2026-11-29", stops: [] }), "Sperrmüll 29.11.2026\n\n❌ Нет улиц с этой датой.");
+  assert.equal(buildDayMessage({ iso: "2026-11-29", stops: [] }), "Sperrmüll 29.11.2026\n\n❌ Keine Straßen mit diesem Termin.");
 });
 
 

@@ -101,6 +101,24 @@ def main():
         except Exception as exc:
             print("JS_SOURCE_ERROR", source, repr(exc), flush=True)
 
+    # Reproduce the browser's real partial-AJAX CITYCHANGED request.
+    if pending:
+        street, segment = pending[0]
+        s = requests.Session()
+        page = s.get(URL, params={"SubmitAction": "wasteDisposalServices", "InFrameMode": "TRUE"}, timeout=60)
+        page.raise_for_status(); page.encoding = "utf-8"
+        fields = hidden_inputs(page.text)
+        fields.update({"Ort": street["name"][0].upper(), "Zeitraum": f"Jahresübersicht {YEAR}"})
+        fields.update({"SubmitAction": "CITYCHANGED", "Ajax": "TRUE", "AjaxOnPage": "false"})
+        payload = "&".join(f"{k}={str(v).replace('&','%26').replace('=','%3D')}" for k,v in fields.items())
+        ajax_url = urljoin(URL, "WasteManagementServlet")
+        ar = s.post(ajax_url, data=payload.encode("utf-8"),
+                    headers={"Content-Type":"text/plain; charset=UTF-8",
+                             "X-Requested-With":"XMLHttpRequest", "Referer":page.url},
+                    timeout=60)
+        print("AJAX_CITY_RESPONSE", ar.status_code, ar.headers.get("Content-Type"),
+              ar.headers.get("Infos"), ar.headers.get("HasErrors"),
+              repr(ar.text[:12000]), flush=True)
     # Browser-like sequence: choose Ort (AJAX), then Strasse and submit forward.
     for street, segment in pending[:min(args.limit, 3)]:
         requested = street['name']

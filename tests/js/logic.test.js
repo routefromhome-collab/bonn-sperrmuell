@@ -87,6 +87,17 @@ test("chunkText: короткий пост одним куском, длинны
   assert.ok(chunks.length > 1 && chunks.every((c) => visibleLength(c) <= 4096));
 });
 
+test("Telegram post marks inferred dates as estimated", () => {
+  const post = buildDayMessage({
+    iso: "2027-04-09",
+    stops: [{ name: "Testweg", label: "Testweg", whole: false, parts: [
+      { text: "чётные от 2", de: "gerade ab 2", inferred: true },
+    ] }],
+    mapLinks: false,
+  });
+  assert.match(post, /gerade ab 2 \(geschätzt\)/);
+});
+
 test("ссылки map содержат название и город, escape в атрибуте", () => {
   const t = buildDayMessage({ iso: "2026-11-29", stops: [{ name: "A&B", label: "A&B", whole: true, parts: [] }] });
   assert.match(t, /query=A%26B%2C(%20|\+)Bonn|query=A%26B%2CBonn/);

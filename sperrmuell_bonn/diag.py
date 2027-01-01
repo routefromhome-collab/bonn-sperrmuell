@@ -78,6 +78,11 @@ def main():
             if matches:
                 print("JS_SOURCE_MATCH", source, matches[:12], flush=True)
             if "AthScript" in source:
+                for token in ("var AthosQuery", "AthosQuery.Ajax", "var addRequest", "var initParams", "reqParams", "var doCall", "parseResponse", "setValues"):
+                    positions = [m.start() for m in re.finditer(re.escape(token), raw)]
+                    print("AJAX_CORE_POS", token, positions[:12], flush=True)
+                    for pos in positions[:2]:
+                        print("AJAX_CORE", token, repr(raw[max(0,pos-700):pos+2600]), flush=True)
                 for token in ("AthosCenter.prototype.sendRequest", "sendRequest = function", "sendRequest:function",
                               "XMLHttpRequest", "$.ajax", "jQuery.ajax", "ajaxSetup", "latestChangeId",
                               "AthosCenter.prototype", "function AthosCenter"):

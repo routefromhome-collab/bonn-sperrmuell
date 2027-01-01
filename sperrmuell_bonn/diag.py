@@ -39,9 +39,9 @@ def main():
     cache = json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else {}
     pending = [(s, seg) for s in schedule["streets"] for seg in s["segments"]
                if not cache.get(json.dumps([s["name"], s["district"], candidates(seg)], ensure_ascii=False))]
-    print("UNRESOLVED", len(pending), "PROBES", min(args.limit, len(pending)), flush=True)
+    print("UNRESOLVED", len(pending), "PROBES", min(args.limit, 5, len(pending)), flush=True)
 
-    for street, segment in pending[:args.limit]:
+    for street, segment in pending[:min(args.limit, 5)]:
         print(f"\\nADDRESS {street['name']!r} {street.get('district')!r} zips={street.get('zips')}", flush=True)
         numbers = candidates(segment)
         print("CANDIDATES", numbers, "SEGMENT", json.dumps(segment, ensure_ascii=False), flush=True)

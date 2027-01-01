@@ -56,22 +56,25 @@ def sperr_dates(ics: str, zips: list[str]) -> list[str] | None:
     return sorted(found) or None
 
 
-def fetch_ics(street: str, number: int, session=None) -> str | None:
+def fetch_ics(street: str, number: int, session=None, suffix: str = "") -> tuple[str | None, str]:
+    """(iCal или None, страница после шага forward)."""
     s = session or requests.Session()
     r = s.get(URL, params={"SubmitAction": "wasteDisposalServices", "InFrameMode": "TRUE"}, timeout=60)
     r.raise_for_status()
     r.encoding = "utf-8"
     form = hidden_inputs(r.text)
     form.update(Ort=street[0].upper(), Strasse=street, Hausnummer=str(number),
-                Hausnummerzusatz="", Zeitraum=f"Jahresübersicht {YEAR}")
+                Hausnummerzusatz=suffix, Zeitraum=f"Jahresübersicht {YEAR}")
+    page = ""
     for action in ("CITYCHANGED", "forward", "filedownload_ICAL"):
+        page = r.text
         form["SubmitAction"] = action
         if action == "filedownload_ICAL":
             form["ApplicationName"] = ICAL_APP
         r = s.post(URL, data=form, timeout=60)
         r.raise_for_status()
         r.encoding = "utf-8"
-    return r.text if "BEGIN:VCALENDAR" in r.text else None
+    return (r.text if "BEGIN:VCALENDAR" in r.text else None), page
 
 
 def candidates(seg: dict) -> list[int]:
@@ -87,13 +90,45 @@ def candidates(seg: dict) -> list[int]:
     return out or [1, 2]
 
 
+def offered(page: str, seg: dict) -> list[tuple[int, str]]:
+    """Номера из списка «выберите подходящий номер», которые попадают в участок."""
+    sel = re.search(r'(?is)<select[^>]*name="Hausnummernwahl".*?</select>', page)
+    if not sel:
+        return []
+    excluded = set(seg.get("exclude", []))
+    out = []
+    for value in re.findall(r'(?i)<option value="([^"]*)"', sel.group(0)):
+        m = re.match(r"\s*(\d+)\s*([a-zA-Z]?)", html.unescape(value))
+        if not m or m.group(1) in excluded:
+            continue
+        n = int(m.group(1))
+        key = "odd" if n % 2 else "even"
+        if "even" not in seg and "odd" not in seg:
+            out.append((n, m.group(2)))
+        elif key in seg and (seg[key][0] or 0) <= n and (seg[key][1] is None or n <= seg[key][1]):
+            out.append((n, m.group(2)))
+    return out
+
+
 def resolve(street: dict, seg: dict) -> list[str] | None:
-    for n in candidates(seg):
-        ics = fetch_ics(street["name"], n)
-        dates = sperr_dates(ics, street.get("zips", [])) if ics else None
+    queue = [(n, "") for n in candidates(seg)]
+    tried, from_list = set(), False
+    while queue and len(tried) < 6:
+        number, suffix = queue.pop(0)
+        if (number, suffix) in tried:
+            continue
+        tried.add((number, suffix))
+        ics, page = fetch_ics(street["name"], number, suffix=suffix)
         time.sleep(PAUSE)
+        dates = sperr_dates(ics, street.get("zips", [])) if ics else None
         if dates:
             return dates
+        if "anderer passender Standort" in page:
+            return None  # портал не даёт выбрать адрес на этой улице
+        choices = offered(page, seg)
+        if choices and not from_list:
+            from_list = True
+            queue = choices[:4]
     return None
 
 

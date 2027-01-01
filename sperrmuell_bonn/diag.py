@@ -61,10 +61,10 @@ def main():
         streets = select_options(page, "Strasse")
         exact = [(value, label, selected) for value, label, selected in streets
                  if norm(value) == norm(requested) or norm(label) == norm(requested)]
-        select_tag = re.search(r'(?is)<select\\b[^>]*name=["\\']Strasse["\\'][^>]*>', page)
+        select_tag = re.search(r"""(?is)<select\b[^>]*name=["']Strasse["'][^>]*>""", page)
         print("AFTER_LETTER", "street_options", len(streets), "exact", exact[:3],
               "select_tag", select_tag.group(0) if select_tag else None, flush=True)
-        for tag in re.findall(r'(?is)<select\\b[^>]*name=["\\'](?:Ort|Strasse)["\\'][^>]*>', page):
+        for tag in re.findall(r"""(?is)<select\b[^>]*name=["'](?:Ort|Strasse)["'][^>]*>""", page):
             print("SELECT_HANDLER", tag, flush=True)
         js_hits = [line.strip() for line in page.splitlines()
                    if re.search(r'(?i)Strasse|CITYCHANGED|forward|onchange', line)

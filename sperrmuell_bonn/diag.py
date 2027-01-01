@@ -33,7 +33,7 @@ def post(session, form, action):
     return response
 
 def main():
-    print("DIAG_REVISION", "browser-sequence-forward-v1", flush=True)
+    print("DIAG_REVISION", "inspect-field-attributes-v1", flush=True)
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, default=5)
     args = parser.parse_args()
@@ -82,6 +82,12 @@ def main():
         r = s.post(URL, data=form, timeout=60)
         r.raise_for_status(); r.encoding = "utf-8"
         form.update(hidden_inputs(r.text))
+        for field in ("Ort", "Strasse", "Hausnummer", "Hausnummernwahl"):
+            tag = re.search(r"""(?is)<select\b(?=[^>]*\bname=["']"""+field+r"""["'])[^>]*>""", r.text)
+            print("FIELD_TAG", field, tag.group(0)[:1200] if tag else "NOT_FOUND", flush=True)
+        forms = re.findall(r"(?is)<form\b[^>]*>", r.text)
+        print("FORM_TAGS", forms[:5], flush=True)
+        print("INPUT_CONTROLS", re.findall(r"(?is)<input\b[^>]*>", r.text)[:35], flush=True)
         opts = select_options(r.text, "Strasse")
         exact = next((v for v, label, _ in opts if norm(v) == norm(requested) or norm(label) == norm(requested)), None)
         print("PROTOCOL_STREET_OPTION", repr(exact), "options", len(opts), flush=True)

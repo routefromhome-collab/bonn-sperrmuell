@@ -28,7 +28,7 @@ def main():
                 pending.append((st,seg)); seen.add((st["name"],st["district"]))
     print("UNRESOLVED_UNIQUE_STREETS",len(pending),flush=True)
     found=None
-    for st,seg in pending[:40]:
+    for st,seg in pending:
         num=candidates(seg)[0]
         try:
             ics,page=fetch_ics(st["name"],num)
@@ -46,7 +46,7 @@ def main():
         except Exception as e:
             print("STREET_PROBE_ERROR",st["name"],repr(e),flush=True)
     if not found:
-        print("NO_MATCHING_DROPDOWN_IN_FIRST_40_STREETS",flush=True); return
+        print("NO_MATCHING_DROPDOWN_IN_ANY_UNRESOLVED_STREET",flush=True); return
     st,seg,num,raw,target,opts=found
     print("SELECT_TEST",st["name"],"typed",num,"dropdown_number",target,"dropdown_value",repr(raw),flush=True)
     s=requests.Session()

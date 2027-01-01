@@ -1,7 +1,7 @@
 name: Diag Bonn portal addresses
 on:
   push:
-    branches: [diag/bonn-alternative-address]
+    branches: [diag/portal-form-state]
     paths:
       - 'sperrmuell_bonn/diag.py'
       - '.github/workflows/diag-portal-addresses.yml'

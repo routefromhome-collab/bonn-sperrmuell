@@ -48,7 +48,7 @@ def main():
                                        "InFrameMode": "TRUE"}, timeout=60)
     initial.raise_for_status()
     initial.encoding = "utf-8"
-    sources = re.findall(r"""(?is)<script\\b[^>]*src=["']([^"']+)["']""", initial.text)
+    sources = re.findall(r"""(?is)<script\b[^>]*src=["']([^"']+)["']""", initial.text)
     print("SCRIPT_SOURCES", sources[:20], flush=True)
     for source in sources[:20]:
         try:
@@ -69,7 +69,7 @@ def main():
             try:
                 ics, page = fetch_ics(street["name"], number)
                 plain = html.unescape(re.sub(r"(?s)<[^>]+>", " ", page))
-                message = re.sub(r"\\s+", " ", plain).strip()
+                message = re.sub(r"\s+", " ", plain).strip()
                 dates = sperr_dates(ics, street.get("zips", [])) if ics else None
                 choices = offered(page, segment)
                 print("CANDIDATE_RESULT", number,

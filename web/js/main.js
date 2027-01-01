@@ -89,7 +89,10 @@ function renderList(stops) {
   for (const s of stops) {
     const li = el("li", "row");
     li.append(el("span", "row__name", s.label));
-    if (!s.whole && s.parts.length) li.append(el("span", "row__meta", s.parts.map((p) => p.text).join(" · ")));
+    if (!s.whole && s.parts.length) {
+      const details = s.parts.map((p) => p.text + (p.inferred ? " (ориентировочно)" : "")).join(" · ");
+      li.append(el("span", "row__meta", details));
+    }
     list.append(li);
   }
 }
@@ -122,8 +125,13 @@ async function loadData() {
     return false;
   }
   clearBanner();
+  const inference = state.schedule?.inference;
   if (lastPickupDate(state.schedule) === null) {
     banner("Данные календаря пока не загружены. Загляните позже.");
+  } else if (inference?.segments) {
+    banner(
+      `Ориентировочные даты: ${inference.segments} участков рассчитаны по совпадающим датам 2026 года; ${inference.unresolved} участков пока не подтверждены bonnorange.`
+    );
   } else if (isStale(state.schedule)) {
     banner(`Данные обновлялись ${state.schedule.generated_at.slice(0, 10)}, возможны неточности.`);
   }

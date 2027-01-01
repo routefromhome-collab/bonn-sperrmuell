@@ -39,6 +39,18 @@ test("часть улицы: показываем только нужные до
   assert.equal(day1.find((s) => s.name === "Fried").whole, false); // «кроме 258» это не вся улица
 });
 
+test("inferred segments are never hidden as whole-street confirmed data", () => {
+  const schedule = {
+    streets: [{ name: "Testweg", district: "Test", segments: [
+      { dates: ["2027-04-10"], even: [2, null], odd: [1, null], inferred: true },
+    ] }],
+  };
+  const [street] = streetsForPutOut(schedule, "2027-04-09");
+  assert.equal(street.whole, false);
+  assert.equal(street.parts[0].inferred, true);
+  assert.equal(street.parts[0].text, "чётные от 2, нечётные от 1");
+});
+
 test("одноимённые улицы разных районов различаются в подписи", () => {
   const r = streetsForPutOut(SCHEDULE, "2026-11-30").filter((s) => s.name === "Reuterstr.");
   assert.deepEqual(r.map((s) => s.label), ["Reuterstr. (X)"]);

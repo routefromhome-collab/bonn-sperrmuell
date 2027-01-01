@@ -54,7 +54,7 @@ def main():
         page=post(s,form,"CITYCHANGED"); dump("CITYCHANGED(letter)",page)
         form.update(hidden_inputs(page))
         # Match portal's canonical option value, not the CSV's whitespace.
-        sel=re.search(r'(?is)<select[^>]*name=["\\']Strasse["\\'].*?</select>',page)
+        sel=re.search(r"""(?is)<select[^>]*name=["']Strasse["'].*?</select>""",page)
         canonical=None
         if sel:
             for tag in re.findall(r"(?is)<option\\b[^>]*>.*?</option>",sel.group(0)):
@@ -69,7 +69,7 @@ def main():
         page=post(s,form,"CITYCHANGED"); dump("CITYCHANGED(street)",page)
         form.update(hidden_inputs(page))
         # Try the address selector exactly as rendered by the portal.
-        hs=re.search(r'(?is)<select[^>]*name=["\\']Hausnummernwahl["\\'].*?</select>',page)
+        hs=re.search(r"""(?is)<select[^>]*name=["']Hausnummernwahl["'].*?</select>""",page)
         choices=[]
         if hs:
             for tag in re.findall(r"(?is)<option\\b[^>]*>.*?</option>",hs.group(0)):

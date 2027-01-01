@@ -51,6 +51,24 @@ def main():
     initial.encoding = "utf-8"
     sources = re.findall(r"""(?is)<script\b[^>]*src=["']([^"']+)["']""", initial.text)
     print("SCRIPT_SOURCES", sources[:20], flush=True)
+    # Framework AJAX code may be injected inline or loaded from a non-AthScript file.
+    inline_scripts = re.findall(r"(?is)<script\\b[^>]*>(.*?)</script>", initial.text)
+    for i, block in enumerate(inline_scripts):
+        for token in ("AthosCenter", "sendRequest", "XMLHttpRequest", "jQuery.ajax", "$.ajax", "SendItemSelected"):
+            pos = block.find(token)
+            if pos >= 0:
+                print("INLINE_JS_MATCH", i, token, repr(block[max(0,pos-250):pos+1200]), flush=True)
+    for source in sources[:20]:
+        try:
+            raw = session.get(urljoin(URL, html.unescape(source)), timeout=30).text
+            for token in ("AthosCenter", "sendRequest", "XMLHttpRequest", "jQuery.ajax", "$.ajax", "SendItemSelected"):
+                positions = [m.start() for m in re.finditer(re.escape(token), raw)]
+                if positions:
+                    print("EXTERNAL_JS_MATCH", source, token, positions[:8], flush=True)
+                    for pos in positions[:2]:
+                        print("EXTERNAL_JS_SNIP", source, token, repr(raw[max(0,pos-250):pos+1200]), flush=True)
+        except Exception as exc:
+            print("EXTERNAL_JS_SCAN_ERROR", source, repr(exc), flush=True)
     for source in sources[:20]:
         try:
             js_response = session.get(urljoin(URL, html.unescape(source)), timeout=30)

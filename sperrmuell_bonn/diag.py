@@ -251,10 +251,21 @@ def main():
         r.raise_for_status()
         print("PROTOCOL_ICAL", "YES" if "BEGIN:VCALENDAR" in r.text else "NO", repr(r.text[:120]), flush=True)
 
-    for street, segment in pending[:min(args.limit, 5)]:
+    for street, segment in pending[:min(args.limit, 3)]:
         print(f"\\nADDRESS {street['name']!r} {street.get('district')!r} zips={street.get('zips')}", flush=True)
-        numbers = candidates(segment)
-        print("CANDIDATES", numbers, "SEGMENT", json.dumps(segment, ensure_ascii=False), flush=True)
+        excluded=set(segment.get("exclude", []))
+        numbers=[]
+        for parity in ("odd","even"):
+            if parity in segment:
+                lo,hi=segment[parity]
+                lo=lo or (1 if parity=="odd" else 2)
+                added=0
+                for n in range(lo,lo+40,2):
+                    if (hi is None or n<=hi) and str(n) not in excluded:
+                        numbers.append(n); added+=1
+                        if added>=10: break
+        if not numbers: numbers=[1,3,5,7,9,11,13,15,17,19,2,4,6,8,10,12,14,16,18,20]
+        print("EXPANDED_CANDIDATES", numbers, "SEGMENT", json.dumps(segment, ensure_ascii=False), flush=True)
         for number in numbers:
             try:
                 ics, page = fetch_ics(street["name"], number)

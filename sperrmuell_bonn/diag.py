@@ -33,7 +33,7 @@ def post(session, form, action):
     return response
 
 def main():
-    print("DIAG_REVISION", "browser-focus-state-v1", flush=True)
+    print("DIAG_REVISION", "inspect-all-address-controls-v1", flush=True)
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, default=5)
     args = parser.parse_args()
@@ -85,6 +85,10 @@ def main():
         for field in ("Ort", "Strasse", "Hausnummer", "Hausnummernwahl"):
             tag = re.search(r"""(?is)<select\b(?=[^>]*\bname=["']"""+field+r"""["'])[^>]*>""", r.text)
             print("FIELD_TAG", field, tag.group(0)[:1200] if tag else "NOT_FOUND", flush=True)
+        print("ALL_SELECT_TAGS", re.findall(r"(?is)<select\b[^>]*>", r.text), flush=True)
+        print("ALL_INPUT_TAGS", re.findall(r"(?is)<input\b[^>]*>", r.text), flush=True)
+        for tag in re.findall(r"(?is)<(?:label|div|span)\b[^>]*>[^<]*(?:Haus|Straße|Strasse|Ort)[^<]*</(?:label|div|span)>", r.text):
+            print("ADDRESS_LABEL", tag[:500], flush=True)
         forms = re.findall(r"(?is)<form\b[^>]*>", r.text)
         print("FORM_TAGS", forms[:5], flush=True)
         print("INPUT_CONTROLS", re.findall(r"(?is)<input\b[^>]*>", r.text)[:35], flush=True)

@@ -33,7 +33,7 @@ def post(session, form, action):
     return response
 
 def main():
-    print("DIAG_REVISION", "inspect-submit-state-v1", flush=True)
+    print("DIAG_REVISION", "browser-focus-state-v1", flush=True)
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, default=5)
     args = parser.parse_args()
@@ -97,7 +97,9 @@ def main():
         for tag in re.findall(r"(?is)<(?:button|input|a)\b[^>]*>", r.text):
             if re.search(r"(?i)forward|suchen|submit", tag):
                 print("ACTION_TAG", tag[:1000], flush=True)
-        form.update(Strasse=exact, Hausnummer=str(number), Hausnummerzusatz="")
+        form.update(Strasse=exact, Hausnummer=str(number), Hausnummerzusatz="",
+                    Focus="Hausnummer", FocusPrev="Strasse")
+
         form["SubmitAction"] = "forward"
         r = s.post(URL, data=form, timeout=60)
         r.raise_for_status(); r.encoding = "utf-8"

@@ -33,7 +33,7 @@ def post(session, form, action):
     return response
 
 def main():
-    print("DIAG_REVISION", "inspect-field-attributes-v1", flush=True)
+    print("DIAG_REVISION", "inspect-submit-state-v1", flush=True)
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, default=5)
     args = parser.parse_args()
@@ -93,6 +93,10 @@ def main():
         print("PROTOCOL_STREET_OPTION", repr(exact), "options", len(opts), flush=True)
         if exact is None:
             print("PROTOCOL_STOP street not found", flush=True); continue
+        print("BEFORE_FORWARD_FORM", {k:form.get(k) for k in ("Ort","Strasse","Hausnummer","Hausnummerzusatz","Zeitraum","Focus","FocusPrev","ID","PageName","latestChangeId","SubmitAction","Ajax","AjaxOnPage","IsSubmitPage","IsLastPage")}, flush=True)
+        for tag in re.findall(r"(?is)<(?:button|input|a)\b[^>]*>", r.text):
+            if re.search(r"(?i)forward|suchen|submit", tag):
+                print("ACTION_TAG", tag[:1000], flush=True)
         form.update(Strasse=exact, Hausnummer=str(number), Hausnummerzusatz="")
         form["SubmitAction"] = "forward"
         r = s.post(URL, data=form, timeout=60)

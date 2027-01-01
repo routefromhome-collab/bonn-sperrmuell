@@ -1,15 +1,15 @@
-"""Диагностика: какие поля предлагает портал, когда номер дома не подошёл."""
+"""Диагностика: «найдено только одно другое место»."""
 import re
 from .diag_probe import probe
 
-for street, n in (("Welckerstr.", 1), ("Synagogenplatz", 1)):
+for street, n in (("Synagogenplatz", 1), ("Kuhgasse", 1)):
     page = probe(street, n)[1]
-    print("=====", street, len(page))
-    for m in re.finditer(r"(?is)<select\b.*?</select>", page):
-        opts = re.findall(r'(?is)<option[^>]*?(?:value="([^"]*)")?[^>]*>(.*?)</option>', m.group(0))
-        print("SELECT", re.search(r"<select[^>]*>", m.group(0), re.I).group(0), len(opts), opts[:15])
-    for tag in re.findall(r'(?is)<(?:input|button|a)\b[^>]*>', page):
-        if 'type="hidden"' not in tag.lower():
-            print(" ".join(tag.split())[:300])
-    i = page.find("passende")
-    print("HTML:", " ".join(page[i - 200:i + 2500].split()) if i > 0 else "")
+    print("=====", street)
+    print("SELECTED:", re.findall(r'(?i)<option[^>]*selected[^>]*>[^<]*', page))
+    for tag in re.findall(r'(?is)<input\b[^>]*>', page):
+        if re.search(r'(?i)hausn|strasse|standort', tag):
+            print(" ".join(tag.split()))
+    i = page.find('Hausnummer"')
+    i = page.find('id="Hausnummer') if i < 0 else i
+    m = re.search(r'(?is)(<(?:span|label)[^>]*Hausnummer.{0,2500})', page)
+    print("AREA:", " ".join(m.group(1).split()) if m else "")

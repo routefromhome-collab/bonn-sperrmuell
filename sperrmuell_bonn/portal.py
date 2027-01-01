@@ -19,6 +19,8 @@ from pathlib import Path
 
 import requests
 
+from .inference import infer_missing_dates
+
 URL = "https://www5.bonn.de/WasteManagementBonnOrange/WasteManagementServlet"
 ICAL_APP = "com.athos.kd.bonn.abfuhrtermine.AbfuhrTerminModel"
 YEAR = "2027"
@@ -176,11 +178,19 @@ def main() -> int:
             CACHE.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
 
     CACHE.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
-    found = sum(bool(cache.get(k)) for k, _, _ in jobs)
-    share = found / len(jobs)
-    missing = sorted({s["name"] for k, s, _ in jobs if not cache.get(k)})
-    print(f"Найдено участков: {found} из {len(jobs)} ({share:.1%})")
-    print("Без дат:", ", ".join(missing[:200]) or "нет")
+    # Keep portal-confirmed values separate from conservative inferred values.
+    official_found = sum(bool(cache.get(k)) for k, _, _ in jobs)
+    min_inference_peers = 20
+    inferred = infer_missing_dates(jobs, cache, min_peers=min_inference_peers)
+    covered = official_found + len(inferred)
+    share = covered / len(jobs)
+    missing_jobs = [(k, s, g) for k, s, g in jobs if not cache.get(k) and k not in inferred]
+    missing = sorted({s["name"] for _, s, _ in missing_jobs})
+    print(
+        f"Подтверждено порталом: {official_found}; рассчитано по совпадающему "
+        f"маршруту 2026: {len(inferred)}; всего: {covered} из {len(jobs)} ({share:.1%})"
+    )
+    print(f"Без дат: {len(missing_jobs)} участков / улицы: " + (", ".join(missing[:200]) or "нет"))
     if share < MIN_SHARE:
         print("Покрытие мало, schedule.json не меняю")
         return 2
@@ -189,14 +199,35 @@ def main() -> int:
     for s in base["streets"]:
         segs = []
         for g in s["segments"]:
-            dates = cache.get(json.dumps([s["name"], s["district"], candidates(g)], ensure_ascii=False))
+            key = json.dumps([s["name"], s["district"], candidates(g)], ensure_ascii=False)
+            dates = cache.get(key)
+            is_inferred = False
+            if not dates and key in inferred:
+                dates = inferred[key]
+                is_inferred = True
             if dates:
-                segs.append({**g, "dates": dates})
+                item = {**g, "dates": dates}
+                if is_inferred:
+                    item["inferred"] = True
+                segs.append(item)
         if segs:
             streets.append({**s, "segments": segs})
-    base.update(generated_at=datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
-                covered_until=f"{YEAR}-12-31", streets=streets,
-                sources=[{"name": "www5.bonn.de (iCal)", "rows": found, "until": f"{YEAR}-12-31"}])
+    base.update(
+        generated_at=datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        covered_until=f"{YEAR}-12-31",
+        streets=streets,
+        sources=[
+            {"name": "www5.bonn.de (iCal)", "rows": official_found, "until": f"{YEAR}-12-31"},
+            {"name": "Inference: identical 2026 Sperrmüll date pattern, 20+ confirmed peers",
+             "rows": len(inferred), "until": f"{YEAR}-12-31"},
+        ],
+        inference={
+            "method": "identical 2026 Sperrmüll date triple with one unanimous 2027 iCal result",
+            "minimum_peers": min_inference_peers,
+            "segments": len(inferred),
+            "unresolved": len(missing_jobs),
+        },
+    )
     SCHEDULE.write_text(json.dumps(base, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print("schedule.json обновлён")
     return 0

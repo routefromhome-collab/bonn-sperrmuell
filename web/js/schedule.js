@@ -32,14 +32,21 @@ export function streetsForPutOut(schedule, putOutIso) {
     const hit = s.segments.filter((seg) => seg.dates.includes(target));
     if (!hit.length) continue;
     // участки с этой датой покрывают всю улицу, если среди них есть «вся улица» или других участков нет вовсе
-    const whole = (hit.length === s.segments.length && !hit.some((seg) => seg.exclude?.length)) || hit.some(isWholeStreet);
+    // Inferred dates must remain visibly distinguishable, even when they cover a whole street.
+    const whole = !hit.some((seg) => seg.inferred) &&
+      ((hit.length === s.segments.length && !hit.some((seg) => seg.exclude?.length)) || hit.some(isWholeStreet));
     const label = nameCount.get(s.name) > 1 && s.district ? `${s.name} (${s.district})` : s.name;
     out.push({
       name: s.name,
       district: s.district,
       label,
       whole,
-      parts: whole ? [] : hit.map((seg) => ({ text: describeRanges(seg), de: describeRanges(seg, "de"), note: seg.note ?? "" })),
+      parts: whole ? [] : hit.map((seg) => ({
+        text: describeRanges(seg),
+        de: describeRanges(seg, "de"),
+        note: seg.note ?? "",
+        inferred: Boolean(seg.inferred),
+      })),
     });
   }
   return out.sort((a, b) => a.label.localeCompare(b.label, "de", { sensitivity: "base", numeric: true }));

@@ -39,7 +39,10 @@ export function buildDayMessage({ iso, stops, mapLinks = true }) {
   const lines = [`<b>Sperrmüll in der Stadt Bonn - ${date}</b>\n`];
   for (const s of stops) {
     let line = escapeHtml(s.label);
-    if (!s.whole && s.parts.length) line += ` <i>(${escapeHtml(s.parts.map((p) => p.de ?? p.text).join("; "))})</i>`;
+    if (!s.whole && s.parts.length) {
+      const parts = s.parts.map((p) => (p.de ?? p.text) + (p.inferred ? " (geschätzt)" : "")).join("; ");
+      line += ` <i>(${escapeHtml(parts)})</i>`;
+    }
     if (mapLinks) line += ` <a href="${escapeHtml(mapUrl(s.name))}">map</a>`;
     lines.push(line);
   }

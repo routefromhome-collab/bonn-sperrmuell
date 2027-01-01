@@ -284,5 +284,22 @@ def main():
             except Exception as exc:
                 print("CANDIDATE_ERROR", number, repr(exc), flush=True)
 
+    # Target unresolved segments whose CSV range starts at unusually high house numbers.
+    high = [(st,sg) for st,sg in pending if max(candidates(sg), default=0) > 20]
+    print("HIGH_NUMBER_SEGMENTS",len(high),flush=True)
+    for st,sg in high[:8]:
+        print("HIGH_NUMBER_TEST",st["name"],st.get("district"),candidates(sg),flush=True)
+        for number in candidates(sg):
+            try:
+                ics,page=fetch_ics(st["name"],number)
+                plain=html.unescape(re.sub(r"(?s)<[^>]+>"," ",page))
+                msg=re.sub(r"\s+"," ",plain).strip()
+                dates=sperr_dates(ics,st.get("zips",[])) if ics else None
+                print("HIGH_NUMBER_RESULT",st["name"],number,"ical",bool(ics),"dates",dates,
+                      "other_location","anderer passender Standort" in msg,"message",msg[:180],flush=True)
+                if dates: break
+            except Exception as exc:
+                print("HIGH_NUMBER_ERROR",st["name"],number,repr(exc),flush=True)
+
 if __name__ == "__main__":
     main()

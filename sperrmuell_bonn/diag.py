@@ -1,70 +1,102 @@
-"""Read-only diagnostic that mirrors portal.fetch_ics exactly."""
+"""Read-only diagnostic for the Bonn portal's dependent address fields."""
 from __future__ import annotations
 import argparse, html, json, re
 import requests
-from .portal import URL, YEAR, SCHEDULE, CACHE, candidates, hidden_inputs
+from .portal import URL, YEAR, ICAL_APP, SCHEDULE, CACHE, candidates, hidden_inputs
 
-def inspect(label: str, response: requests.Response) -> None:
-    page = response.text
-    print(f"\n--- {label} ---", flush=True)
-    print("HTTP", response.status_code, "URL", response.url,
-          "TYPE", response.headers.get("Content-Type"), "BYTES", len(page), flush=True)
-    title = re.search(r"(?is)<title[^>]*>(.*?)</title>", page)
-    print("TITLE", re.sub(r"\s+", " ", title.group(1)).strip() if title else None, flush=True)
-    for tag in re.findall(r"(?is)<select\b[^>]*>.*?</select>", page):
-        nm = re.search(r"""(?i)\bname=["']([^"']+)""", tag)
-        name = nm.group(1) if nm else "?"
-        opts = []
-        for ot in re.findall(r"(?is)<option\b[^>]*>.*?</option>", tag):
-            vm = re.search(r"""(?i)\bvalue=["']([^"']*)""", ot)
-            label = re.sub(r"(?is)^.*?>|<.*?$", "", ot)
-            opts.append((html.unescape(vm.group(1)) if vm else "",
-                         html.unescape(" ".join(label.split())),
-                         bool(re.search(r"(?i)\bselected\b", ot))))
-        print("SELECT", name, "COUNT", len(opts),
-              "SELECTED", [x for x in opts if x[2]], "FIRST", opts[:8], flush=True)
-    controls = []
-    for tag in re.findall(r"(?is)<(?:input|button|select|textarea)\b[^>]*>", page):
-        attrs = dict((k.lower(), html.unescape(v)) for k, v in
-                     re.findall(r"""([\w:-]+)=["']([^"']*)""", tag))
-        controls.append({k: attrs.get(k) for k in ("type", "name", "value", "id")})
-    print("CONTROLS", controls[:60], flush=True)
-    print("HIDDEN", hidden_inputs(page), flush=True)
-    text = re.sub(r"(?is)<script.*?</script>|<style.*?</style>", " ", page)
-    text = html.unescape(re.sub(r"(?s)<[^>]+>", " ", text))
-    text = re.sub(r"\s+", " ", text).strip()
-    print("TEXT", text[:1000], flush=True)
+def norm(value: str) -> str:
+    return " ".join(html.unescape(value).replace("\xa0", " ").split()).casefold()
+
+def select_options(page: str, name: str):
+    pattern = rf"""(?is)<select\b[^>]*name=["']{re.escape(name)}["'][^>]*>(.*?)</select>"""
+    match = re.search(pattern, page)
+    if not match:
+        return []
+    result = []
+    for option in re.findall(r"(?is)<option\b[^>]*>.*?</option>", match.group(1)):
+        value = re.search(r"""(?i)\bvalue=["']([^"']*)""", option)
+        label = re.sub(r"(?is)^.*?>|<.*?$", "", option)
+        result.append((html.unescape(value.group(1)) if value else "",
+                       html.unescape(" ".join(label.split())),
+                       bool(re.search(r"(?i)\bselected\b", option))))
+    return result
+
+def post(session, form, action):
+    data = dict(form)
+    data["SubmitAction"] = action
+    if action == "filedownload_ICAL":
+        data["ApplicationName"] = ICAL_APP
+    response = session.post(URL, data=data, timeout=60)
+    response.raise_for_status()
+    response.encoding = "utf-8"
+    return response
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--limit", type=int, default=1)
-    args = ap.parse_args()
-    base = json.loads(SCHEDULE.read_text(encoding="utf-8"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--limit", type=int, default=5)
+    args = parser.parse_args()
+    schedule = json.loads(SCHEDULE.read_text(encoding="utf-8"))
     cache = json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else {}
-    unresolved = [(s, g) for s in base["streets"] for g in s["segments"]
-                  if not cache.get(json.dumps([s["name"], s["district"], candidates(g)], ensure_ascii=False))]
-    print("UNRESOLVED", len(unresolved), "PROBES", min(args.limit, len(unresolved)), flush=True)
-    for street, seg in unresolved[:args.limit]:
-        name = street["name"]
-        number = candidates(seg)[0]
-        print("\nADDRESS", repr(name), number, flush=True)
-        s = requests.Session()
-        r = s.get(URL, params={"SubmitAction": "wasteDisposalServices", "InFrameMode": "TRUE"}, timeout=60)
-        r.raise_for_status()
-        r.encoding = "utf-8"
-        inspect("GET", r)
-        form = hidden_inputs(r.text)
-        form.update(Ort=name[0].upper(), Strasse=name, Hausnummer=str(number),
-                    Hausnummerzusatz="", Zeitraum=f"Jahresübersicht {YEAR}")
-        for action in ("CITYCHANGED", "forward", "filedownload_ICAL"):
-            form["SubmitAction"] = action
-            r = s.post(URL, data=form, timeout=60)
-            r.raise_for_status()
-            r.encoding = "utf-8"
-            inspect(action, r)
-            if action == "filedownload_ICAL":
-                print("ICAL_CONTENT", "YES" if "BEGIN:VCALENDAR" in r.text else "NO",
-                      repr(r.text[:350]), flush=True)
-            form.update(hidden_inputs(r.text))
+    pending = [(s, seg) for s in schedule["streets"] for seg in s["segments"]
+               if not cache.get(json.dumps([s["name"], s["district"], candidates(seg)], ensure_ascii=False))]
+    print("UNRESOLVED", len(pending), "PROBES", min(args.limit, len(pending)), flush=True)
+
+    for street, segment in pending[:args.limit]:
+        requested = street["name"]
+        number = candidates(segment)[0]
+        print(f"\nADDRESS {requested!r} {number}", flush=True)
+        session = requests.Session()
+        response = session.get(URL, params={"SubmitAction": "wasteDisposalServices",
+                                             "InFrameMode": "TRUE"}, timeout=60)
+        response.raise_for_status()
+        response.encoding = "utf-8"
+        form = hidden_inputs(response.text)
+        form.update(Zeitraum=f"Jahresübersicht {YEAR}")
+
+        # Stage 1: choose only the first letter.
+        form["Ort"] = requested[0].upper()
+        response = post(session, form, "CITYCHANGED")
+        page = response.text
+        form.update(hidden_inputs(page))
+        streets = select_options(page, "Strasse")
+        exact = [(value, label, selected) for value, label, selected in streets
+                 if norm(value) == norm(requested) or norm(label) == norm(requested)]
+        print("AFTER_LETTER", "street_options", len(streets), "exact", exact[:3], flush=True)
+        if not exact:
+            print("STOP: requested street absent from portal list", flush=True)
+            continue
+
+        # Stage 2: choose the portal's exact option value, preserving NBSP.
+        form["Strasse"] = exact[0][0]
+        response = post(session, form, "CITYCHANGED")
+        page = response.text
+        form.update(hidden_inputs(page))
+        houses = select_options(page, "Hausnummernwahl")
+        selected_street = [x for x in select_options(page, "Strasse") if x[2]]
+        print("AFTER_STREET", "selected_street", selected_street[:2],
+              "house_options", houses[:20], flush=True)
+
+        # Stage 3: submit the house number and request iCal.
+        usable = [x[0] for x in houses if x[0]]
+        chosen = next((x for x in usable if re.match(rf"^{number}(?:\D|$)", x)), None)
+        if chosen:
+            form["Hausnummernwahl"] = chosen
+        else:
+            form["Hausnummer"] = str(number)
+        response = post(session, form, "forward")
+        page = response.text
+        form.update(hidden_inputs(page))
+        plain = html.unescape(re.sub(r"(?s)<[^>]+>", " ", page))
+        message = re.sub(r"\s+", " ", plain).strip()
+        print("AFTER_FORWARD", "has_other_location_message",
+              "anderer passender Standort" in message,
+              "house_options", select_options(page, "Hausnummernwahl")[:20],
+              "text", message[:350], flush=True)
+
+        response = post(session, form, "filedownload_ICAL")
+        is_ical = "BEGIN:VCALENDAR" in response.text
+        print("ICAL", "YES" if is_ical else "NO",
+              "preview", repr(response.text[:180]), flush=True)
+
 if __name__ == "__main__":
     main()

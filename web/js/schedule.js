@@ -33,7 +33,8 @@ export function streetsForPutOut(schedule, putOutIso) {
     if (!hit.length) continue;
     // участки с этой датой покрывают всю улицу, если среди них есть «вся улица» или других участков нет вовсе
     // Inferred dates must remain visibly distinguishable, even when they cover a whole street.
-    const whole = !hit.some((seg) => seg.inferred) &&
+    // partial: часть участков улицы без дат, поэтому «вся улица» по числу участков не выводится.
+    const whole = !s.partial && !hit.some((seg) => seg.inferred) &&
       ((hit.length === s.segments.length && !hit.some((seg) => seg.exclude?.length)) || hit.some(isWholeStreet));
     const label = nameCount.get(s.name) > 1 && s.district ? `${s.name} (${s.district})` : s.name;
     out.push({

@@ -125,13 +125,11 @@ async function loadData() {
     return false;
   }
   clearBanner();
-  const inference = state.schedule?.inference;
+  const unresolved = state.schedule?.unresolved;
   if (lastPickupDate(state.schedule) === null) {
     banner("Данные календаря пока не загружены. Загляните позже.");
-  } else if (inference?.segments) {
-    banner(
-      `Ориентировочные даты: ${inference.segments} участков рассчитаны по совпадающим датам 2026 года; ${inference.unresolved} участков пока не подтверждены bonnorange.`
-    );
+  } else if (unresolved) {
+    banner(`Список неполный: по ${unresolved} участкам улиц даты получить не удалось.`);
   } else if (isStale(state.schedule)) {
     banner(`Данные обновлялись ${state.schedule.generated_at.slice(0, 10)}, возможны неточности.`);
   }

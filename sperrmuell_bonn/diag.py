@@ -64,6 +64,12 @@ def main():
         select_tag = re.search(r"""(?is)<select\b[^>]*name=["']Strasse["'][^>]*>""", page)
         print("AFTER_LETTER", "street_options", len(streets), "exact", exact[:3],
               "select_tag", select_tag.group(0) if select_tag else None, flush=True)
+        for select_name in ("Ort", "Strasse"):
+            raw_select = re.search(rf"""(?is)<select\\b[^>]*name=["']{select_name}["'][^>]*>.*?</select>""", page)
+            print("RAW_SELECT", select_name, raw_select.group(0)[:1800] if raw_select else None, flush=True)
+        print("HIDDEN_AFTER_LETTER", json.dumps(form, ensure_ascii=False), flush=True)
+        forms = re.findall(r"(?is)<form\\b[^>]*>", page)
+        print("FORM_TAGS", forms[:5], flush=True)
         for tag in re.findall(r"""(?is)<select\b[^>]*name=["'](?:Ort|Strasse)["'][^>]*>""", page):
             print("SELECT_HANDLER", tag, flush=True)
         js_hits = [line.strip() for line in page.splitlines()

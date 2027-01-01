@@ -2,7 +2,8 @@
 from __future__ import annotations
 import argparse, html, json, re
 import requests
-from .portal import YEAR, SCHEDULE, CACHE, candidates, fetch_ics, sperr_dates, offered
+from urllib.parse import urljoin
+from .portal import URL, YEAR, SCHEDULE, CACHE, candidates, fetch_ics, sperr_dates, offered
 
 def norm(value: str) -> str:
     return " ".join(html.unescape(value).replace("\xa0", " ").split()).casefold()
@@ -40,6 +41,25 @@ def main():
     pending = [(s, seg) for s in schedule["streets"] for seg in s["segments"]
                if not cache.get(json.dumps([s["name"], s["district"], candidates(seg)], ensure_ascii=False))]
     print("UNRESOLVED", len(pending), "PROBES", min(args.limit, 5, len(pending)), flush=True)
+
+    # Inspect the portal's actual client-side event implementation once.
+    session = requests.Session()
+    initial = session.get(URL, params={"SubmitAction": "wasteDisposalServices",
+                                       "InFrameMode": "TRUE"}, timeout=60)
+    initial.raise_for_status()
+    initial.encoding = "utf-8"
+    sources = re.findall(r"""(?is)<script\\b[^>]*src=["']([^"']+)["']""", initial.text)
+    print("SCRIPT_SOURCES", sources[:20], flush=True)
+    for source in sources[:20]:
+        try:
+            js_response = session.get(urljoin(URL, html.unescape(source)), timeout=30)
+            js = js_response.text
+            matches = [line.strip() for line in js.splitlines()
+                       if re.search(r"(?i)data-htmlevent|ONPART|latestChangeId|AjaxOnPage|SubmitAction", line)]
+            if matches:
+                print("JS_SOURCE_MATCH", source, matches[:12], flush=True)
+        except Exception as exc:
+            print("JS_SOURCE_ERROR", source, repr(exc), flush=True)
 
     for street, segment in pending[:min(args.limit, 5)]:
         print(f"\\nADDRESS {street['name']!r} {street.get('district')!r} zips={street.get('zips')}", flush=True)

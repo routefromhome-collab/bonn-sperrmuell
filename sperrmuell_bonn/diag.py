@@ -101,6 +101,46 @@ def main():
         except Exception as exc:
             print("JS_SOURCE_ERROR", source, repr(exc), flush=True)
 
+    # Positive control: an address already resolved by the existing production collector.
+    good = next(((st,sg) for st in schedule["streets"] for sg in st["segments"]
+                 if cache.get(json.dumps([st["name"], st["district"], candidates(sg)], ensure_ascii=False))), None)
+    if good:
+        st, sg = good
+        good_key = json.dumps([st["name"], st["district"], candidates(sg)], ensure_ascii=False)
+        print("POSITIVE_CONTROL", st["name"], st["district"], candidates(sg), cache.get(good_key), flush=True)
+        for year in ("2027", "2026"):
+            s = requests.Session()
+            page=s.get(URL,params={"SubmitAction":"wasteDisposalServices","InFrameMode":"TRUE"},timeout=60)
+            page.raise_for_status(); page.encoding="utf-8"
+            fields=hidden_inputs(page.text)
+            fields.update({"Ort":st["name"][0].upper(),"Zeitraum":f"Jahresübersicht {year}",
+                           "SubmitAction":"CITYCHANGED","Ajax":"TRUE","AjaxOnPage":"false"})
+            payload="&".join(f"{k}={str(v).replace('&','%26').replace('=','%3D')}" for k,v in fields.items())
+            ar=s.post(urljoin(URL,"WasteManagementServlet"),data=payload.encode("utf-8"),
+                      headers={"Content-Type":"text/plain; charset=UTF-8","X-Requested-With":"XMLHttpRequest",
+                               "Referer":page.url},timeout=60)
+            obj=json.loads(ar.text)["Response"]
+            vals={x["name"]:x for x in obj.get("values",[])}
+            exact=next((x["item"] for x in vals.get("Strasse",{}).get("items",[])
+                        if norm(x["item"])==norm(st["name"])),None)
+            if not exact:
+                print("POSITIVE_CONTROL_NO_STREET",year,st["name"],flush=True); continue
+            for number in candidates(sg)[:2]:
+                form=dict(fields)
+                form.update({"Strasse":exact,"Hausnummer":str(number),"Hausnummerzusatz":"",
+                             "Focus":"Hausnummer","FocusPrev":"Strasse","SubmitAction":"forward",
+                             "Ajax":"false","AjaxOnPage":"false"})
+                fr=s.post(URL,data=form,timeout=60); fr.raise_for_status(); fr.encoding="utf-8"
+                plain=html.unescape(re.sub(r"(?s)<[^>]+>"," ",fr.text))
+                plain=re.sub(r"\s+"," ",plain).strip()
+                print("POSITIVE_CONTROL_RESULT",year,st["name"],number,
+                      "other_location","anderer passender Standort" in plain,
+                      "has_house_input",bool(re.search(r"""(?i)<input\b[^>]*name=["']Hausnummer["']""",fr.text)),
+                      "selected",[(v,l) for v,l,sel in select_options(fr.text,"Strasse") if sel],
+                      "message",plain[:220],flush=True)
+                if "anderer passender Standort" not in plain:
+                    break
+
     # Reproduce the AJAX interaction and compare browser-style multipart form submission.
     if pending:
         street, segment = pending[0]

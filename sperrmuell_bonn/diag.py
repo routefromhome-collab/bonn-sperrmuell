@@ -59,11 +59,11 @@ def main():
             if matches:
                 print("JS_SOURCE_MATCH", source, matches[:12], flush=True)
             if "AthScript" in source:
-                for token in ("function EventHandler", "EventHandler.prototype.isAjaxOnPart",
+                for token in ("function SendItemSelected", "function EventHandler", "EventHandler.prototype.isAjaxOnPart",
                               "EventHandler.prototype", "data-submitaction"):
                     pos = js.find(token)
                     if pos >= 0:
-                        print("JS_SNIPPET", token, js[max(0, pos-500):pos+5000], flush=True)
+                        print("JS_SNIPPET", token, js[max(0, pos-300):pos+9000], flush=True)
         except Exception as exc:
             print("JS_SOURCE_ERROR", source, repr(exc), flush=True)
 

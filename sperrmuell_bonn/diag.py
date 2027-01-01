@@ -1,7 +1,7 @@
 """Диагностика альтернативных адресов портала Bonn без изменения расписания."""
 import html
 import re
-from .portal import URL, YEAR, ICAL_APP, fetch_ics, hidden_inputs
+from .portal import fetch_ics
 
 STREETS = (
     "Albert-Cahn-Weg",
@@ -12,7 +12,7 @@ STREETS = (
 
 def inspect(street: str, number: int) -> None:
     ics, page = fetch_ics(street, number)
-    print(f"\\n===== {street} / {number} =====")
+    print(f"\n===== {street} / {number} =====")
     print("ICS:", bool(ics and "BEGIN:VCALENDAR" in ics))
     if ics:
         locations = sorted(set(re.findall(r"^LOCATION[^:]*:(.*)$", ics, re.M)))
@@ -20,15 +20,15 @@ def inspect(street: str, number: int) -> None:
         print("LOCATIONS:", locations[:10])
         print("SUMMARIES:", summaries[:10])
 
-    # Показываем все select, а не только Hausnummernwahl: портал может
-    # предложить альтернативный Standort в другом поле формы.
-    selects = re.findall(r"(?is)<select\\b.*?</select>", page)
+    # Inspect every select: the portal may expose the alternative location
+    # in a different form field than Hausnummernwahl.
+    selects = re.findall(r"(?is)<select\b.*?</select>", page)
     print("SELECT_COUNT:", len(selects))
     for block in selects[:12]:
-        name = re.search(r'\\bname=["\\']([^"\\']+)', block, re.I)
+        name = re.search(r'\bname=["\']([^"\']+)', block, re.I)
         options = []
         for value, label in re.findall(
-            r"(?is)<option\\b[^>]*value=["\\']([^"\\']*)["\\'][^>]*>(.*?)</option>",
+            r"(?is)<option\b[^>]*value=["\']([^"\']*)["\'][^>]*>(.*?)</option>",
             block,
         ):
             clean = re.sub(r"<[^>]+>", " ", label)
@@ -38,7 +38,7 @@ def inspect(street: str, number: int) -> None:
     for phrase in ("anderer passender Standort", "Hausnummernwahl", "Standort", "Hausnummer"):
         pos = page.lower().find(phrase.lower())
         if pos >= 0:
-            print("CONTEXT", phrase, ":", re.sub(r"\\s+", " ", page[max(0, pos-350):pos+900])[:1250])
+            print("CONTEXT", phrase, ":", re.sub(r"\s+", " ", page[max(0, pos-350):pos+900])[:1250])
 
 if __name__ == "__main__":
     for street in STREETS:

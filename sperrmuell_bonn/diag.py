@@ -146,6 +146,12 @@ def main():
                   "other_location","anderer passender Standort" in txt,
                   "message",txt[:450],flush=True)
             print("FORWARD_HIDDEN",encoding,hidden_inputs(fr.text),flush=True)
+            print("FORWARD_CONTROLS",encoding,
+                  "SELECTS",re.findall(r"(?is)<select\b[^>]*>.*?</select>",fr.text)[:8],
+                  "INPUTS",re.findall(r"(?is)<input\b[^>]*>",fr.text)[:60],
+                  "ACTIONS",re.findall(r"(?is)<(?:button|a)\b[^>]*>",fr.text)[:30],flush=True)
+            for m in re.finditer(r"(?i)Standort|Hausnummer|anderer passender",fr.text):
+                print("FORWARD_CONTEXT",encoding,repr(fr.text[max(0,m.start()-500):m.start()+900]),flush=True)
             if "anderer passender Standort" not in txt:
                 fields.update(hidden_inputs(fr.text))
                 fields["SubmitAction"]="filedownload_ICAL"; fields["ApplicationName"]=ICAL_APP

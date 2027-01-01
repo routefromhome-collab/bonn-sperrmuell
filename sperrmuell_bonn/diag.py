@@ -1,6 +1,6 @@
 """Read-only diagnostic for the Bonn portal's dependent address fields."""
 from __future__ import annotations
-import argparse, html, json, re
+import argparse, csv, html, io, json, re
 import requests
 from urllib.parse import urljoin
 from .portal import URL, YEAR, ICAL_APP, SCHEDULE, CACHE, candidates, fetch_ics, sperr_dates, offered, hidden_inputs
@@ -42,6 +42,22 @@ def main():
     pending = [(s, seg) for s in schedule["streets"] for seg in s["segments"]
                if not cache.get(json.dumps([s["name"], s["district"], candidates(seg)], ensure_ascii=False))]
     print("UNRESOLVED", len(pending), "PROBES", min(args.limit, 5, len(pending)), flush=True)
+    # Inspect original 2026 source house-number ranges for unresolved street names.
+    try:
+        source=requests.get("https://opendata.bonn.de/sites/default/files/ABFUHRTERMINE2026OpenData.csv",timeout=60)
+        source.raise_for_status()
+        reader=csv.DictReader(io.StringIO(source.content.decode("utf-8-sig"),newline=""),delimiter=";")
+        pending_names={st["name"] for st,sg in pending}
+        raw_rows=[row for row in reader if (row.get("STOFFART") or "").strip().casefold()=="sperrmüll"
+                  and (row.get("STRASSE1") or "").strip() in pending_names]
+        no_ranges=sum(not (r.get("HNR_GE_AB") or r.get("HNR_UG_AB")) for r in raw_rows)
+        print("SOURCE_RANGE_AUDIT","rows",len(raw_rows),"no_house_ranges",no_ranges,
+              "samples",[{"street":r.get("STRASSE1"),"district":r.get("ORTSTEIL1"),
+                          "zip":r.get("PLZ1"),"even":[r.get("HNR_GE_AB"),r.get("HNR_GE_BIS")],
+                          "odd":[r.get("HNR_UG_AB"),r.get("HNR_UG_BIS")],
+                          "note":r.get("STR_BEM1")} for r in raw_rows[:25]],flush=True)
+    except Exception as exc:
+        print("SOURCE_RANGE_AUDIT_ERROR",repr(exc),flush=True)
 
     # Inspect the portal's actual client-side event implementation once.
     session = requests.Session()

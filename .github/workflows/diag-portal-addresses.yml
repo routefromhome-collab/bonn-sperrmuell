@@ -1,5 +1,10 @@
 name: Diag Bonn portal addresses
 on:
+  push:
+    branches: [diag/bonn-alternative-address]
+    paths:
+      - 'sperrmuell_bonn/diag.py'
+      - '.github/workflows/diag-portal-addresses.yml'
   workflow_dispatch:
     inputs:
       limit:

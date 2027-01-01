@@ -42,19 +42,26 @@ def inspect(street: dict, segment: dict) -> None:
         print("SELECT_COUNT:", len(selects))
         for block in selects[:12]:
             name = re.search(r"""\bname=["']([^"']+)""", block, re.I)
+            field = name.group(1) if name else "?"
+            option_tags = re.findall(r"(?is)<option\b[^>]*>.*?</option>", block)
             options = []
-            for value, label in re.findall(
-                r"""(?is)<option\b[^>]*value=["']([^"']*)["'][^>]*>(.*?)</option>""",
-                block,
-            ):
-                clean = re.sub(r"<[^>]+>", " ", label)
-                options.append(
-                    (html.unescape(value), html.unescape(" ".join(clean.split()))[:120])
-                )
-            print(
-                "SELECT:", name.group(1) if name else "?",
-                "OPTIONS:", options[:30],
-            )
+            selected = []
+            matches = []
+            for tag in option_tags:
+                value_match = re.search(r"""\bvalue=["']([^"']*)""", tag, re.I)
+                value = html.unescape(value_match.group(1)) if value_match else ""
+                label = re.sub(r"(?is)^.*?>|<.*?$", "", tag)
+                label = html.unescape(" ".join(label.split()))
+                is_selected = bool(re.search(r"\bselected\b", tag, re.I))
+                if is_selected:
+                    selected.append((value, label))
+                if field == "Strasse" and street["name"].casefold() in (value.casefold(), label.casefold()):
+                    matches.append((value, label, is_selected))
+                if len(options) < 30:
+                    options.append((value, label))
+            print("SELECT:", field, "SELECTED:", selected, "OPTIONS_FIRST_30:", options)
+            if field == "Strasse":
+                print("REQUESTED_STREET:", street["name"], "EXACT_MATCHES:", matches)
 
         for phrase in (
             "anderer passender Standort", "Hausnummernwahl", "Standort", "Hausnummer"

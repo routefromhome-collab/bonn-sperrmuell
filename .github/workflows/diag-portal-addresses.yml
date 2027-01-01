@@ -1,0 +1,28 @@
+name: Diag Bonn portal addresses
+on:
+  push:
+    branches: [diag/bonn-alternative-address]
+    paths:
+      - 'sperrmuell_bonn/diag.py'
+      - '.github/workflows/diag-portal-addresses.yml'
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Количество нерешённых участков для проверки (0 = все)"
+        required: false
+        default: "20"
+        type: string
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Проверить реальные нерешённые участки
+        run: python -u -m sperrmuell_bonn.diag --limit "${{ inputs.limit || '20' }}"

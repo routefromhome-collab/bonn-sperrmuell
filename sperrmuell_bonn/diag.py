@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse, html, json, re
 import requests
 from urllib.parse import urljoin
-from .portal import URL, YEAR, SCHEDULE, CACHE, candidates, fetch_ics, sperr_dates, offered
+from .portal import URL, YEAR, ICAL_APP, SCHEDULE, CACHE, candidates, fetch_ics, sperr_dates, offered, hidden_inputs
 
 def norm(value: str) -> str:
     return " ".join(html.unescape(value).replace("\xa0", " ").split()).casefold()
@@ -33,7 +33,7 @@ def post(session, form, action):
     return response
 
 def main():
-    print("DIAG_REVISION", "inspect-external-js-v2", flush=True)
+    print("DIAG_REVISION", "browser-sequence-forward-v1", flush=True)
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, default=5)
     args = parser.parse_args()
@@ -67,6 +67,43 @@ def main():
                         print("JS_SNIPPET", token, js[max(0, pos-300):pos+9000], flush=True)
         except Exception as exc:
             print("JS_SOURCE_ERROR", source, repr(exc), flush=True)
+
+    # Browser-like sequence: choose Ort (AJAX), then Strasse and submit forward.
+    for street, segment in pending[:min(args.limit, 3)]:
+        requested = street['name']
+        number = candidates(segment)[0]
+        print(f"\\nPROTOCOL_TEST {requested!r} {number}", flush=True)
+        s = requests.Session()
+        r = s.get(URL, params={"SubmitAction": "wasteDisposalServices", "InFrameMode": "TRUE"}, timeout=60)
+        r.raise_for_status(); r.encoding = "utf-8"
+        form = hidden_inputs(r.text)
+        form.update(Ort=requested[0].upper(), Zeitraum=f"Jahresübersicht {YEAR}")
+        form["SubmitAction"] = "CITYCHANGED"
+        r = s.post(URL, data=form, timeout=60)
+        r.raise_for_status(); r.encoding = "utf-8"
+        form.update(hidden_inputs(r.text))
+        opts = select_options(r.text, "Strasse")
+        exact = next((v for v, label, _ in opts if norm(v) == norm(requested) or norm(label) == norm(requested)), None)
+        print("PROTOCOL_STREET_OPTION", repr(exact), "options", len(opts), flush=True)
+        if exact is None:
+            print("PROTOCOL_STOP street not found", flush=True); continue
+        form.update(Strasse=exact, Hausnummer=str(number), Hausnummerzusatz="")
+        form["SubmitAction"] = "forward"
+        r = s.post(URL, data=form, timeout=60)
+        r.raise_for_status(); r.encoding = "utf-8"
+        form.update(hidden_inputs(r.text))
+        plain = html.unescape(re.sub(r"(?s)<[^>]+>", " ", r.text))
+        message = re.sub(r"\\s+", " ", plain).strip()
+        houses = select_options(r.text, "Hausnummernwahl")
+        selected = [x for x in select_options(r.text, "Strasse") if x[2]]
+        print("PROTOCOL_FORWARD", "selected_street", selected[:2], "houses", houses[:12],
+              "other_location", "anderer passender Standort" in message,
+              "no_bins", "keine Behälter angemeldet" in message, "message", message[:300], flush=True)
+        form["SubmitAction"] = "filedownload_ICAL"
+        form["ApplicationName"] = ICAL_APP
+        r = s.post(URL, data=form, timeout=60)
+        r.raise_for_status()
+        print("PROTOCOL_ICAL", "YES" if "BEGIN:VCALENDAR" in r.text else "NO", repr(r.text[:120]), flush=True)
 
     for street, segment in pending[:min(args.limit, 5)]:
         print(f"\\nADDRESS {street['name']!r} {street.get('district')!r} zips={street.get('zips')}", flush=True)

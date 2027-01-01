@@ -101,51 +101,57 @@ def main():
         except Exception as exc:
             print("JS_SOURCE_ERROR", source, repr(exc), flush=True)
 
-    # Reproduce browser AJAX, apply returned field values, then submit address in same session.
+    # Reproduce the AJAX interaction and compare browser-style multipart form submission.
     if pending:
         street, segment = pending[0]
         requested = street["name"]
         number = candidates(segment)[0]
-        s = requests.Session()
-        page = s.get(URL, params={"SubmitAction": "wasteDisposalServices", "InFrameMode": "TRUE"}, timeout=60)
-        page.raise_for_status(); page.encoding = "utf-8"
-        fields = hidden_inputs(page.text)
-        fields.update({"Ort": requested[0].upper(), "Zeitraum": f"Jahresübersicht {YEAR}",
-                       "SubmitAction":"CITYCHANGED", "Ajax":"TRUE", "AjaxOnPage":"false"})
-        payload = "&".join(f"{k}={str(v).replace('&','%26').replace('=','%3D')}" for k,v in fields.items())
-        ar = s.post(urljoin(URL, "WasteManagementServlet"), data=payload.encode("utf-8"),
-                    headers={"Content-Type":"text/plain; charset=UTF-8",
-                             "X-Requested-With":"XMLHttpRequest", "Referer":page.url}, timeout=60)
-        print("AJAX_CITY_RESPONSE", ar.status_code, ar.headers.get("Content-Type"),
-              repr(ar.text[:2500]), flush=True)
-        try:
+        for encoding in ("urlencoded", "multipart"):
+            s = requests.Session()
+            page = s.get(URL, params={"SubmitAction": "wasteDisposalServices", "InFrameMode": "TRUE"}, timeout=60)
+            page.raise_for_status(); page.encoding = "utf-8"
+            fields = hidden_inputs(page.text)
+            fields.update({"Ort": requested[0].upper(), "Zeitraum": f"Jahresübersicht {YEAR}",
+                           "SubmitAction":"CITYCHANGED", "Ajax":"TRUE", "AjaxOnPage":"false"})
+            payload = "&".join(f"{k}={str(v).replace('&','%26').replace('=','%3D')}" for k,v in fields.items())
+            ar = s.post(urljoin(URL, "WasteManagementServlet"), data=payload.encode("utf-8"),
+                        headers={"Content-Type":"text/plain; charset=UTF-8",
+                                 "X-Requested-With":"XMLHttpRequest", "Referer":page.url}, timeout=60)
+            ar.raise_for_status()
             response_obj = json.loads(ar.text)["Response"]
             returned = {item["name"]:item for item in response_obj.get("values", [])}
-            print("AJAX_RETURNED_FIELDS", {k:{"value":v.get("value"),"items":len(v.get("items",[]))}
-                                           for k,v in returned.items()}, flush=True)
             fields.update({k:v.get("value","") for k,v in returned.items()})
             street_items = returned.get("Strasse",{}).get("items",[])
             exact = next((x["item"] for x in street_items if norm(x["item"]) == norm(requested)), None)
-            print("AJAX_MATCHED_STREET", repr(exact), "options", len(street_items), flush=True)
-            if exact:
-                fields.update({"Strasse":exact,"Hausnummer":str(number),"Hausnummerzusatz":"",
-                               "Focus":"Hausnummer","FocusPrev":"Strasse",
-                               "SubmitAction":"forward","Ajax":"false","AjaxOnPage":"false"})
-                fr=s.post(URL,data=fields,timeout=60); fr.raise_for_status(); fr.encoding="utf-8"
-                txt=html.unescape(re.sub(r"(?s)<[^>]+>"," ",fr.text))
-                txt=re.sub(r"\s+"," ",txt).strip()
-                print("AJAX_SEQUENCE_FORWARD", "selected",select_options(fr.text,"Strasse")[:3],
-                      "house_options",select_options(fr.text,"Hausnummernwahl")[:12],
-                      "other_location","anderer passender Standort" in txt,
-                      "message",txt[:350],flush=True)
+            print("AJAX_HEADERS", dict(ar.headers), "RESPONSE_COMMANDS",response_obj.get("commands"),
+                  "HIDDEN_BEFORE",hidden_inputs(page.text),flush=True)
+            print("AJAX_FORM_STATE",encoding,"street",repr(exact),"latestChangeId",fields.get("latestChangeId"),
+                  "session_cookies",s.cookies.get_dict(),flush=True)
+            if not exact:
+                continue
+            fields.update({"Strasse":exact,"Hausnummer":str(number),"Hausnummerzusatz":"",
+                           "Focus":"Hausnummer","FocusPrev":"Strasse","SubmitAction":"forward",
+                           "Ajax":"false","AjaxOnPage":"false"})
+            if encoding == "multipart":
+                multipart={k:(None,str(v)) for k,v in fields.items()}
+                fr=s.post(URL,files=multipart,timeout=60)
+            else:
+                fr=s.post(URL,data=fields,timeout=60)
+            fr.raise_for_status(); fr.encoding="utf-8"
+            txt=html.unescape(re.sub(r"(?s)<[^>]+>"," ",fr.text))
+            txt=re.sub(r"\s+"," ",txt).strip()
+            print("AJAX_FORWARD_COMPARE",encoding,"status",fr.status_code,
+                  "selected",[(v,l,sel) for v,l,sel in select_options(fr.text,"Strasse") if sel],
+                  "houses",select_options(fr.text,"Hausnummernwahl")[:15],
+                  "other_location","anderer passender Standort" in txt,
+                  "message",txt[:450],flush=True)
+            print("FORWARD_HIDDEN",encoding,hidden_inputs(fr.text),flush=True)
+            if "anderer passender Standort" not in txt:
                 fields.update(hidden_inputs(fr.text))
                 fields["SubmitAction"]="filedownload_ICAL"; fields["ApplicationName"]=ICAL_APP
                 ir=s.post(URL,data=fields,timeout=60); ir.raise_for_status()
-                print("AJAX_SEQUENCE_ICAL","YES" if "BEGIN:VCALENDAR" in ir.text else "NO",
+                print("AJAX_ICAL",encoding,"YES" if "BEGIN:VCALENDAR" in ir.text else "NO",
                       repr(ir.text[:180]),flush=True)
-        except Exception as exc:
-            print("AJAX_SEQUENCE_ERROR",repr(exc),flush=True)
-
     # Browser-like sequence: choose Ort (AJAX), then Strasse and submit forward.
     for street, segment in pending[:min(args.limit, 3)]:
         requested = street['name']

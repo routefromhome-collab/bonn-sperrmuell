@@ -33,7 +33,7 @@ def post(session, form, action):
     return response
 
 def main():
-    print("DIAG_REVISION", "inspect-ajax-request-implementation-v3", flush=True)
+    print("DIAG_REVISION", "inspect-ajax-request-implementation-v4", flush=True)
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, default=5)
     args = parser.parse_args()
@@ -60,6 +60,13 @@ def main():
             if matches:
                 print("JS_SOURCE_MATCH", source, matches[:12], flush=True)
             if "AthScript" in source:
+                for token in ("AthosCenter.prototype.sendRequest", "sendRequest = function", "sendRequest:function",
+                              "XMLHttpRequest", "$.ajax", "jQuery.ajax", "ajaxSetup", "latestChangeId",
+                              "AthosCenter.prototype", "function AthosCenter"):
+                    positions = [m.start() for m in re.finditer(re.escape(token), js)]
+                    print("JS_TOKEN_POSITIONS", token, positions[:20], flush=True)
+                    for pos in positions[:3]:
+                        print("JS_TARGET", token, repr(js[max(0,pos-350):pos+1100]), flush=True)
                 for token in ("function SendItemSelected", "function EventHandler", "EventHandler.prototype.isAjaxOnPart",
                               "EventHandler.prototype", "data-submitaction", "AthosCenter.sendRequest",
                               "function AthosCenter", "submitGetJson", "SetSubmitIsPending", "preSubmit"):
